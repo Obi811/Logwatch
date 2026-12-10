@@ -236,6 +236,78 @@ Body:    multipart/form-data
 
 Details siehe `README.md` im Projekt `logwatch-dashboard`.
 
+### Werkzeug-Laufzeiten übertragen (ToolProperties.INI)
+
+Zusätzlich zu den Fehlerberichten kann der Client die Laufzeiten der Werkzeuge
+aus der CNC-Datei `ToolProperties.INI` an das Dashboard übertragen.
+
+- **Aktivierung in der GUI:** in der Gruppe „Zentrales Dashboard" den Haken
+  **„Werkzeug-Laufzeiten ans Dashboard übertragen"** setzen, den Pfad zur
+  `ToolProperties.INI` wählen (Standard
+  `C:\CNCWorkbench\Control\Toolchange\TchUni\ToolProperties.INI`) und das
+  **Upload-Intervall (Minuten)** festlegen (Standard **60**, Minimum 5).
+- **Ablauf:** Der Upload erfolgt einmal kurz nach dem Start der Überwachung und
+  danach periodisch im eingestellten Intervall. Das zentrale Dashboard muss dafür
+  aktiviert und die URL/der Upload-Token gesetzt sein.
+- **Einlesen:** Die Datei wird als latin-1 gelesen (`configparser`). Jeder
+  Abschnitt `[ToolProperties_ToolNNN]` ergibt ein Werkzeug (NNN = Werkzeugnummer).
+  Zeiten im Format `HH:MM:SS` werden in Sekunden umgerechnet – Stunden > 24 sind
+  erlaubt (z. B. `27:10:22` → 97822 s). Fehlende/fehlerhafte Werte werden zu
+  `0`/`None`; eine fehlende Datei führt zu keinem Absturz, nur zu einem
+  Log-Eintrag.
+- **Robustheit:** wie beim Fehlerbericht-Upload „best effort" – Fehler
+  beeinträchtigen die Überwachung nicht.
+
+**Upload-API-Vertrag** (Werkzeug-Laufzeiten):
+
+```
+POST {dashboard-url}/api/v1/tool-runtimes
+Header:  X-Upload-Token: <Token>
+Body:    application/json
+  {"tools": [
+     {"tool_no": 14, "type": 14, "act_runtime_s": 97822,
+      "max_runtime_s": 36000, "avg_time_per_unit_s": 0, "diameter": 12.0},
+     ...
+  ]}
+```
+
+Das Dashboard legt die Werte pro (Maschine, Werkzeugnummer) als UPSERT ab und
+registriert unbekannte Maschinen – wie beim Fehlerbericht-Upload – automatisch.
+
+### Spindel-Laufzeiten übertragen (Spindle.LOG)
+
+Ebenfalls optional kann der Client die Spindel-Laufzeiten aus der CNC-Datei
+`Spindle.LOG` an das Dashboard übertragen.
+
+- **Aktivierung in der GUI:** in der Gruppe „Zentrales Dashboard" den Haken
+  **„Spindel-Laufzeit übertragen"** setzen, den Pfad zur `Spindle.LOG` wählen
+  (Standard `C:\CNCWorkbench\Bin\Spindle.LOG`) und das **Upload-Intervall
+  (Minuten)** festlegen (Standard **60**, Minimum 5).
+- **Ablauf:** Der Upload erfolgt einmal kurz nach dem Start der Überwachung und
+  danach periodisch im eingestellten Intervall. Das zentrale Dashboard muss dafür
+  aktiviert und die URL/der Upload-Token gesetzt sein.
+- **Einlesen:** Die Datei wird als latin-1 gelesen (`configparser`). Jeder
+  Abschnitt `[WorkTime_Spindle_N]` ergibt eine Spindel (N = Spindel-Nummer, ohne
+  Suffix 1). `Total` ist die Gesamtlaufzeit; jeder Schlüssel `ToolNNNNN` trägt im
+  Zahlteil die **Drehzahl** (z. B. `Tool6000` → Label `6000`), `Tool_Unknown` →
+  Label `Unknown`. Zeiten `HH:MM:SS` werden in Sekunden umgerechnet (Stunden > 24
+  erlaubt). Fehlende/fehlerhafte Werte werden übersprungen bzw. zu `None`.
+- **Robustheit:** „best effort" – Fehler beeinträchtigen die Überwachung nicht.
+
+**Upload-API-Vertrag** (Spindel-Laufzeiten):
+
+```
+POST {dashboard-url}/api/v1/spindle-runtimes
+Header:  X-Upload-Token: <Token>
+Body:    application/json
+  {"machine_id": "...", "company": "...",
+   "spindles": [
+     {"spindle_no": 1, "total_runtime_s": 3010660,
+      "speeds": [{"label": "6000", "runtime_s": 1953819},
+                 {"label": "Unknown", "runtime_s": 909}]}
+   ]}
+```
+
 ---
 
 ## 8b. Automatische Updates

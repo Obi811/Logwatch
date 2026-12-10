@@ -32,6 +32,8 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 
 ## ✅ Erledigt
 
+- [x] Spindel-Laufzeiten aus `Spindle.LOG` einlesen und ans Dashboard übertragen (`POST /api/v1/spindle-runtimes`), mit Checkbox, Pfadauswahl und Upload-Intervall (Standard 60 Min.)
+- [x] Werkzeug-Laufzeiten aus `ToolProperties.INI` einlesen und ans Dashboard übertragen (`POST /api/v1/tool-runtimes`), mit Checkbox, Pfadauswahl und Upload-Intervall (Standard 60 Min.)
 - [x] Windows-Client mit einfacher UI erstellt
 - [x] Log-Überwachung + Fehlererkennung (alle / nur bestimmte Zeilen)
 - [x] E-Mail-Versand per SMTP inkl. Logdatei-Anhang, Firma/Maschine

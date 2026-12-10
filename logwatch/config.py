@@ -99,6 +99,13 @@ class SMTPSettings:
         )
 
 
+# Standard-Pfad der CNC-Werkzeugdatei (ToolProperties.INI) auf der Steuerung.
+DEFAULT_TOOL_PROPERTIES_PATH = r"C:\CNCWorkbench\Control\Toolchange\TchUni\ToolProperties.INI"
+
+# Standard-Pfad der CNC-Spindel-Laufzeitdatei (Spindle.LOG) auf der Steuerung.
+DEFAULT_SPINDLE_LOG_PATH = r"C:\CNCWorkbench\Bin\Spindle.LOG"
+
+
 @dataclass
 class DashboardSettings:
     """Einstellungen für den optionalen Upload an das zentrale Web-Dashboard."""
@@ -106,16 +113,48 @@ class DashboardSettings:
     base_url: str = ""             # z.B. https://logwatch-xyz.abacusai.cloud
     upload_token: str = ""         # Shared-Secret / Upload-Token (Header)
 
+    # Werkzeug-Laufzeiten (ToolProperties.INI) zusätzlich ans Dashboard übertragen.
+    tool_runtime_enabled: bool = False
+    tool_properties_path: str = DEFAULT_TOOL_PROPERTIES_PATH
+    tool_runtime_interval_minutes: int = 60
+
+    # Spindel-Laufzeiten (Spindle.LOG) zusätzlich ans Dashboard übertragen.
+    spindle_runtime_enabled: bool = False
+    spindle_log_path: str = DEFAULT_SPINDLE_LOG_PATH
+    spindle_runtime_interval_minutes: int = 60
+
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "DashboardSettings":
         d = d or {}
+        try:
+            interval = int(d.get("tool_runtime_interval_minutes", 60))
+        except (TypeError, ValueError):
+            interval = 60
+        if interval < 1:
+            interval = 1
+        try:
+            spindle_interval = int(d.get("spindle_runtime_interval_minutes", 60))
+        except (TypeError, ValueError):
+            spindle_interval = 60
+        if spindle_interval < 5:
+            spindle_interval = 5
         return cls(
             enabled=bool(d.get("enabled", False)),
             base_url=str(d.get("base_url", "")),
             upload_token=str(d.get("upload_token", "")),
+            tool_runtime_enabled=bool(d.get("tool_runtime_enabled", False)),
+            tool_properties_path=str(
+                d.get("tool_properties_path", DEFAULT_TOOL_PROPERTIES_PATH)
+            ),
+            tool_runtime_interval_minutes=interval,
+            spindle_runtime_enabled=bool(d.get("spindle_runtime_enabled", False)),
+            spindle_log_path=str(
+                d.get("spindle_log_path", DEFAULT_SPINDLE_LOG_PATH)
+            ),
+            spindle_runtime_interval_minutes=spindle_interval,
         )
 
 
