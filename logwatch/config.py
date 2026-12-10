@@ -102,6 +102,9 @@ class SMTPSettings:
 # Standard-Pfad der CNC-Werkzeugdatei (ToolProperties.INI) auf der Steuerung.
 DEFAULT_TOOL_PROPERTIES_PATH = r"C:\CNCWorkbench\Control\Toolchange\TchUni\ToolProperties.INI"
 
+# Standard-Pfad der CNC-Spindel-Laufzeitdatei (Spindle.LOG) auf der Steuerung.
+DEFAULT_SPINDLE_LOG_PATH = r"C:\CNCWorkbench\Bin\Spindle.LOG"
+
 
 @dataclass
 class DashboardSettings:
@@ -115,6 +118,11 @@ class DashboardSettings:
     tool_properties_path: str = DEFAULT_TOOL_PROPERTIES_PATH
     tool_runtime_interval_minutes: int = 60
 
+    # Spindel-Laufzeiten (Spindle.LOG) zusätzlich ans Dashboard übertragen.
+    spindle_runtime_enabled: bool = False
+    spindle_log_path: str = DEFAULT_SPINDLE_LOG_PATH
+    spindle_runtime_interval_minutes: int = 60
+
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
@@ -127,6 +135,12 @@ class DashboardSettings:
             interval = 60
         if interval < 1:
             interval = 1
+        try:
+            spindle_interval = int(d.get("spindle_runtime_interval_minutes", 60))
+        except (TypeError, ValueError):
+            spindle_interval = 60
+        if spindle_interval < 5:
+            spindle_interval = 5
         return cls(
             enabled=bool(d.get("enabled", False)),
             base_url=str(d.get("base_url", "")),
@@ -136,6 +150,11 @@ class DashboardSettings:
                 d.get("tool_properties_path", DEFAULT_TOOL_PROPERTIES_PATH)
             ),
             tool_runtime_interval_minutes=interval,
+            spindle_runtime_enabled=bool(d.get("spindle_runtime_enabled", False)),
+            spindle_log_path=str(
+                d.get("spindle_log_path", DEFAULT_SPINDLE_LOG_PATH)
+            ),
+            spindle_runtime_interval_minutes=spindle_interval,
         )
 
 

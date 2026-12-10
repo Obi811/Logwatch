@@ -34,6 +34,7 @@ from .detector import Match
 # API-Pfad – an EINER Stelle definiert, damit Client & Dashboard konsistent sind.
 API_REPORTS_PATH = "/api/v1/reports"
 API_TOOL_RUNTIMES_PATH = "/api/v1/tool-runtimes"
+API_SPINDLE_RUNTIMES_PATH = "/api/v1/spindle-runtimes"
 UPLOAD_TOKEN_HEADER = "X-Upload-Token"
 
 # Signatur des Transports: (url, headers, payload_json, log_path) -> (status_code, text)
@@ -188,5 +189,51 @@ def upload_tool_runtimes(config: Config, tools: Sequence[dict],
         return result
     except Exception as exc:  # noqa: BLE001 - jeder Netzwerkfehler wird abgefangen
         msg = f"Werkzeug-Upload fehlgeschlagen (Netzwerk/Unbekannt): {exc}"
+        log(msg)
+        return UploadResult(ok=False, message=msg)
+
+
+def upload_spindle_runtimes(config: Config, spindles: Sequence[dict],
+                            post_func: Optional[JsonPostFunc] = None,
+                            log_func: Optional[Callable[[str], None]] = None) -> UploadResult:
+    """Sendet die Spindel-Laufzeiten als JSON an das Dashboard. Immer "best effort".
+
+    Body: ``{"machine_id": ..., "company": ..., "spindles": [...]}`` an
+    ``{base_url}/api/v1/spindle-runtimes`` mit dem gleichen ``X-Upload-Token``-
+    Header wie beim Fehlerbericht-/Werkzeug-Upload. Wirft KEINE Exception nach außen.
+    """
+    log = log_func or (lambda m: None)
+    ds = config.dashboard
+
+    if not ds.enabled:
+        return UploadResult(ok=False, message="Dashboard-Upload ist deaktiviert.")
+    if not getattr(ds, "spindle_runtime_enabled", False):
+        return UploadResult(ok=False, message="Spindel-Laufzeiten-Upload ist deaktiviert.")
+    if not ds.base_url.strip():
+        log("Spindel-Upload übersprungen: keine Dashboard-URL konfiguriert.")
+        return UploadResult(ok=False, message="Keine Dashboard-URL konfiguriert.")
+    if not spindles:
+        log("Spindel-Upload übersprungen: keine Spindel-Daten vorhanden.")
+        return UploadResult(ok=False, message="Keine Spindel-Daten vorhanden.")
+
+    url = ds.base_url.rstrip("/") + API_SPINDLE_RUNTIMES_PATH
+    headers = {UPLOAD_TOKEN_HEADER: ds.upload_token or ""}
+    payload = {
+        "machine_id": config.machine_id or "",
+        "company": config.company or "",
+        "spindles": list(spindles),
+    }
+    json_body = json.dumps(payload, ensure_ascii=False)
+
+    transport = post_func or _requests_post_json
+    try:
+        result = transport(url, headers, json_body)
+        if result.ok:
+            log(f"Spindel-Laufzeiten an Dashboard gesendet: {len(spindles)} Spindel(n) ({url}).")
+        else:
+            log(f"Spindel-Upload fehlgeschlagen: {result.message}")
+        return result
+    except Exception as exc:  # noqa: BLE001 - jeder Netzwerkfehler wird abgefangen
+        msg = f"Spindel-Upload fehlgeschlagen (Netzwerk/Unbekannt): {exc}"
         log(msg)
         return UploadResult(ok=False, message=msg)
