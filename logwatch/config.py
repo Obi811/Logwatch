@@ -52,53 +52,6 @@ def get_app_log_path() -> str:
     return os.path.join(get_config_dir(), "logwatch_app.log")
 
 
-@dataclass
-class Recipient:
-    """Ein E-Mail-Empfänger mit Zusatzangaben."""
-    email: str = ""
-    company: str = ""   # Firma
-    machine: str = ""   # Maschine
-    active: bool = True
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "Recipient":
-        return cls(
-            email=str(d.get("email", "")),
-            company=str(d.get("company", "")),
-            machine=str(d.get("machine", "")),
-            active=bool(d.get("active", True)),
-        )
-
-
-@dataclass
-class SMTPSettings:
-    host: str = "smtp.example.com"          # Platzhalter – vom Nutzer ausfüllen
-    port: int = 587
-    username: str = "benutzer@example.com"  # Platzhalter
-    password: str = ""                      # wird nie im Klartext in der UI angezeigt
-    use_tls: bool = True                    # STARTTLS (Port 587)
-    use_ssl: bool = False                   # SSL/TLS (Port 465)
-    from_address: str = "benutzer@example.com"
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "SMTPSettings":
-        return cls(
-            host=str(d.get("host", "smtp.example.com")),
-            port=int(d.get("port", 587)),
-            username=str(d.get("username", "")),
-            password=str(d.get("password", "")),
-            use_tls=bool(d.get("use_tls", True)),
-            use_ssl=bool(d.get("use_ssl", False)),
-            from_address=str(d.get("from_address", "")),
-        )
-
-
 # Standard-Pfad der CNC-Werkzeugdatei (ToolProperties.INI) auf der Steuerung.
 DEFAULT_TOOL_PROPERTIES_PATH = r"C:\CNCWorkbench\Control\Toolchange\TchUni\ToolProperties.INI"
 
@@ -177,14 +130,10 @@ class Config:
     all_keywords: List[str] = field(default_factory=lambda: list(DEFAULT_KEYWORDS))
     specific_keywords: List[str] = field(default_factory=list)
 
-    # E-Mail
-    smtp: SMTPSettings = field(default_factory=SMTPSettings)
-    recipients: List[Recipient] = field(default_factory=list)
-
-    # Anti-Spam / Throttling
-    # Nach einer gesendeten Mail wird für cooldown_seconds keine weitere gesendet;
-    # in dieser Zeit auftretende Fehler werden gesammelt und mit der nächsten Mail
-    # (nach Ablauf des Cooldowns) mitgeschickt.
+    # Anti-Spam / Throttling für den Dashboard-Upload
+    # Nach einem Fehler-Upload wird für cooldown_seconds kein weiterer ausgelöst;
+    # in dieser Zeit auftretende Fehler werden gesammelt und mit dem nächsten
+    # Upload (nach Ablauf des Cooldowns) gebündelt übertragen.
     cooldown_seconds: int = 300
 
     # Autostart mit Windows (pro Benutzer)
@@ -194,9 +143,6 @@ class Config:
     update_check_on_start: bool = True   # beim Start automatisch nach Updates suchen
     github_pat: str = ""                 # optionales GitHub-Token (für privates Repo),
                                          # verschlüsselt gespeichert wie andere Geheimnisse
-
-    # Max. Empfängeranzahl
-    MAX_RECIPIENTS: int = 5
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -208,8 +154,6 @@ class Config:
             "error_mode": self.error_mode,
             "all_keywords": list(self.all_keywords),
             "specific_keywords": list(self.specific_keywords),
-            "smtp": self.smtp.to_dict(),
-            "recipients": [r.to_dict() for r in self.recipients],
             "cooldown_seconds": self.cooldown_seconds,
             "autostart": self.autostart,
             "update_check_on_start": self.update_check_on_start,
@@ -232,8 +176,6 @@ class Config:
         if not c.all_keywords:
             c.all_keywords = list(DEFAULT_KEYWORDS)
         c.specific_keywords = [str(x) for x in d.get("specific_keywords", [])]
-        c.smtp = SMTPSettings.from_dict(d.get("smtp", {}))
-        c.recipients = [Recipient.from_dict(r) for r in d.get("recipients", [])]
         c.cooldown_seconds = int(d.get("cooldown_seconds", 300))
         c.autostart = bool(d.get("autostart", False))
         # Neue Update-Felder (abwärtskompatibel: alte Profile ohne diese Felder
@@ -241,9 +183,6 @@ class Config:
         c.update_check_on_start = bool(d.get("update_check_on_start", True))
         c.github_pat = str(d.get("github_pat", ""))
         return c
-
-    def active_recipients(self) -> List[Recipient]:
-        return [r for r in self.recipients if r.active and r.email.strip()]
 
     def copy(self) -> "Config":
         return Config.from_dict(copy.deepcopy(self.to_dict()))

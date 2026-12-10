@@ -13,15 +13,14 @@ from PySide6.QtGui import QAction, QIcon, QPixmap, QPainter, QColor, QBrush
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QLineEdit, QPushButton, QSpinBox, QRadioButton, QButtonGroup,
-    QPlainTextEdit, QCheckBox, QComboBox, QFileDialog, QGroupBox, QTableWidget,
-    QTableWidgetItem, QMessageBox, QInputDialog, QSystemTrayIcon, QMenu,
+    QPlainTextEdit, QCheckBox, QFileDialog, QGroupBox,
+    QMessageBox, QInputDialog, QSystemTrayIcon, QMenu,
     QProgressDialog,
 )
 
 from . import autostart, config as cfgmod, crypto, updater
 from .app_logging import setup_logging, get_logger
-from .config import Config, Recipient, SMTPSettings, DEFAULT_KEYWORDS
-from .mailer import build_test_message, send_message
+from .config import Config, DEFAULT_KEYWORDS
 from .worker import MonitorWorker
 
 
@@ -165,11 +164,11 @@ class MainWindow(QMainWindow):
         self.sp_cooldown.setSuffix(" s")
         gl.addWidget(QLabel("Cooldown (Anti-Spam):"), 2, 0)
         gl.addWidget(self.sp_cooldown, 2, 1)
-        gl.addWidget(QLabel("Nach einer Mail werden Fehler gesammelt und erst nach Ablauf gesendet."), 2, 2)
+        gl.addWidget(QLabel("Nach einem Upload werden Fehler gesammelt und erst nach Ablauf übertragen."), 2, 2)
         root.addWidget(g_log)
 
         # --- Maschinen-Identität ---
-        g_id = QGroupBox("Maschinen-Identität (für E-Mail & Dashboard)")
+        g_id = QGroupBox("Maschinen-Identität (für das Dashboard)")
         il = QGridLayout(g_id)
         self.ed_machine_id = QLineEdit()
         self.ed_company = QLineEdit()
@@ -181,7 +180,7 @@ class MainWindow(QMainWindow):
         root.addWidget(g_id)
 
         # --- Zentrales Dashboard (Upload) ---
-        g_dash = QGroupBox("Zentrales Dashboard (optionaler Upload zusätzlich zur E-Mail)")
+        g_dash = QGroupBox("Zentrales Dashboard (Fehlerberichte & Laufzeiten)")
         dl = QGridLayout(g_dash)
         self.chk_upload = QCheckBox("Fehlerberichte an Dashboard senden")
         self.ed_dash_url = QLineEdit()
@@ -257,48 +256,6 @@ class MainWindow(QMainWindow):
         ml.addWidget(self.ed_specific)
         root.addWidget(g_mode)
 
-        # --- Empfänger ---
-        g_rcpt = QGroupBox("E-Mail-Empfänger (max. 5) – Firma/Maschine erscheinen in Betreff & Text")
-        rl = QVBoxLayout(g_rcpt)
-        self.tbl = QTableWidget(Config.MAX_RECIPIENTS, 4)
-        self.tbl.setHorizontalHeaderLabels(["E-Mail-Adresse", "Firma", "Maschine", "Aktiv"])
-        self.tbl.horizontalHeader().setStretchLastSection(False)
-        self.tbl.setColumnWidth(0, 240)
-        self.tbl.setColumnWidth(1, 160)
-        self.tbl.setColumnWidth(2, 160)
-        for row in range(Config.MAX_RECIPIENTS):
-            for col in range(3):
-                self.tbl.setItem(row, col, QTableWidgetItem(""))
-            chk = QCheckBox()
-            chk.setChecked(True)
-            w = QWidget()
-            lay = QHBoxLayout(w)
-            lay.addWidget(chk)
-            lay.setAlignment(Qt.AlignCenter)
-            lay.setContentsMargins(0, 0, 0, 0)
-            self.tbl.setCellWidget(row, 3, w)
-        self.tbl.setFixedHeight(200)
-        rl.addWidget(self.tbl)
-        root.addWidget(g_rcpt)
-
-        # --- SMTP ---
-        g_smtp = QGroupBox("SMTP-Einstellungen (Sende-Postfach)")
-        sl = QGridLayout(g_smtp)
-        self.ed_host = QLineEdit()
-        self.sp_port = QSpinBox(); self.sp_port.setRange(1, 65535)
-        self.ed_user = QLineEdit()
-        self.ed_pass = QLineEdit(); self.ed_pass.setEchoMode(QLineEdit.Password)
-        self.ed_from = QLineEdit()
-        self.cmb_sec = QComboBox()
-        self.cmb_sec.addItems(["STARTTLS (587)", "SSL/TLS (465)", "Keine (unverschlüsselt)"])
-        sl.addWidget(QLabel("Host:"), 0, 0); sl.addWidget(self.ed_host, 0, 1)
-        sl.addWidget(QLabel("Port:"), 0, 2); sl.addWidget(self.sp_port, 0, 3)
-        sl.addWidget(QLabel("Benutzer:"), 1, 0); sl.addWidget(self.ed_user, 1, 1)
-        sl.addWidget(QLabel("Passwort:"), 1, 2); sl.addWidget(self.ed_pass, 1, 3)
-        sl.addWidget(QLabel("Absender:"), 2, 0); sl.addWidget(self.ed_from, 2, 1)
-        sl.addWidget(QLabel("Sicherheit:"), 2, 2); sl.addWidget(self.cmb_sec, 2, 3)
-        root.addWidget(g_smtp)
-
         # --- Optionen ---
         g_opt = QGroupBox("Optionen")
         ol = QHBoxLayout(g_opt)
@@ -330,16 +287,14 @@ class MainWindow(QMainWindow):
         # --- Buttons ---
         btns = QHBoxLayout()
         self.btn_save = QPushButton("Speichern")
-        self.btn_test = QPushButton("Test-E-Mail senden")
         self.btn_toggle = QPushButton("Überwachung starten")
         self.btn_export = QPushButton("Konfiguration exportieren…")
         self.btn_import = QPushButton("Konfiguration importieren…")
         self.btn_save.clicked.connect(self._save)
-        self.btn_test.clicked.connect(self._send_test)
         self.btn_toggle.clicked.connect(self._toggle_monitor)
         self.btn_export.clicked.connect(self._export)
         self.btn_import.clicked.connect(self._import)
-        for b in (self.btn_save, self.btn_test, self.btn_toggle, self.btn_export, self.btn_import):
+        for b in (self.btn_save, self.btn_toggle, self.btn_export, self.btn_import):
             btns.addWidget(b)
         root.addLayout(btns)
 
@@ -378,23 +333,6 @@ class MainWindow(QMainWindow):
         self.rb_specific.setChecked(c.error_mode == "specific")
         self.ed_all_kw.setPlainText("\n".join(c.all_keywords or DEFAULT_KEYWORDS))
         self.ed_specific.setPlainText("\n".join(c.specific_keywords))
-        for row in range(Config.MAX_RECIPIENTS):
-            r = c.recipients[row] if row < len(c.recipients) else Recipient(active=False)
-            self.tbl.item(row, 0).setText(r.email)
-            self.tbl.item(row, 1).setText(r.company)
-            self.tbl.item(row, 2).setText(r.machine)
-            self._row_checkbox(row).setChecked(r.active)
-        self.ed_host.setText(c.smtp.host)
-        self.sp_port.setValue(c.smtp.port)
-        self.ed_user.setText(c.smtp.username)
-        self.ed_pass.setText(c.smtp.password)
-        self.ed_from.setText(c.smtp.from_address)
-        if c.smtp.use_ssl:
-            self.cmb_sec.setCurrentIndex(1)
-        elif c.smtp.use_tls:
-            self.cmb_sec.setCurrentIndex(0)
-        else:
-            self.cmb_sec.setCurrentIndex(2)
         self.chk_autostart.setChecked(c.autostart)
         self.ed_machine_id.setText(c.machine_id)
         self.ed_company.setText(c.company)
@@ -410,9 +348,6 @@ class MainWindow(QMainWindow):
         self.chk_update_on_start.setChecked(c.update_check_on_start)
         self.ed_github_token.setText(c.github_pat)
 
-    def _row_checkbox(self, row) -> QCheckBox:
-        return self.tbl.cellWidget(row, 3).findChild(QCheckBox)
-
     def _ui_to_config(self) -> Config:
         c = self.config.copy()
         c.log_file_path = self.ed_logpath.text().strip()
@@ -421,25 +356,6 @@ class MainWindow(QMainWindow):
         c.error_mode = "specific" if self.rb_specific.isChecked() else "all"
         c.all_keywords = [l.strip() for l in self.ed_all_kw.toPlainText().splitlines() if l.strip()] or list(DEFAULT_KEYWORDS)
         c.specific_keywords = [l.rstrip("\r\n") for l in self.ed_specific.toPlainText().splitlines() if l.strip()]
-        recipients = []
-        for row in range(Config.MAX_RECIPIENTS):
-            email = self.tbl.item(row, 0).text().strip()
-            company = self.tbl.item(row, 1).text().strip()
-            machine = self.tbl.item(row, 2).text().strip()
-            active = self._row_checkbox(row).isChecked()
-            if email or company or machine:
-                recipients.append(Recipient(email=email, company=company, machine=machine, active=active))
-        c.recipients = recipients
-        sec = self.cmb_sec.currentIndex()
-        c.smtp = SMTPSettings(
-            host=self.ed_host.text().strip(),
-            port=self.sp_port.value(),
-            username=self.ed_user.text().strip(),
-            password=self.ed_pass.text(),
-            use_tls=(sec == 0),
-            use_ssl=(sec == 1),
-            from_address=self.ed_from.text().strip(),
-        )
         c.autostart = self.chk_autostart.isChecked()
         c.machine_id = self.ed_machine_id.text().strip()
         c.company = self.ed_company.text().strip()
@@ -493,21 +409,6 @@ class MainWindow(QMainWindow):
             self.append_status("Autostart konnte nicht gesetzt werden (fehlende Rechte?).")
         self.append_status("Konfiguration gespeichert (verschlüsselt).")
         QMessageBox.information(self, "LogWatch", "Konfiguration gespeichert.")
-
-    def _send_test(self):
-        c = self._ui_to_config()
-        recipients = c.active_recipients()
-        if not recipients:
-            QMessageBox.warning(self, "LogWatch", "Keine aktiven Empfänger mit E-Mail-Adresse konfiguriert.")
-            return
-        try:
-            msg = build_test_message(c, recipients)
-            send_message(c.smtp, msg)
-            self.append_status("Test-E-Mail erfolgreich versendet.")
-            QMessageBox.information(self, "LogWatch", "Test-E-Mail wurde versendet.")
-        except Exception as exc:  # noqa: BLE001
-            self.append_status(f"Test-E-Mail fehlgeschlagen: {exc}")
-            QMessageBox.critical(self, "LogWatch", f"Versand fehlgeschlagen:\n{exc}")
 
     def _toggle_monitor(self):
         if self.worker and self.worker.isRunning():

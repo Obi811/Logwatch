@@ -1,7 +1,9 @@
-# LogWatch – Logüberwachung mit E-Mail-Alarm (Windows-Desktop-Client)
+# LogWatch – Logüberwachung mit Dashboard-Anbindung (Windows-Desktop-Client)
 
-LogWatch überwacht eine Logdatei, erkennt Fehlereinträge und verschickt bei
-einem Fehler die Logdatei automatisch per E-Mail an bis zu 5 Empfänger. Das
+LogWatch überwacht eine Logdatei, erkennt Fehlereinträge und meldet sie an das
+zentrale Web-Dashboard (`logwatch-dashboard`). Dort laufen alle Maschinen
+zusammen; die zentrale Fehler-Benachrichtigung (z. B. per E-Mail) wird vom
+Dashboard übernommen – **der Client selbst verschickt keine E-Mails mehr**. Das
 Programm läuft im Hintergrund mit System-Tray-Icon und kann automatisch mit
 Windows starten.
 
@@ -28,15 +30,17 @@ Windows starten.
      > haben, trage den **stabilen Teil** der Zeile ein (die eigentliche
      > Fehlermeldung), nicht den Zeitstempel – sonst passt die Zeile wegen der
      > wechselnden Uhrzeit nie wieder.
-- **E-Mail-Alarm:** Bei einem Fehler wird die Logdatei als **Anhang** versendet;
-  die auslösende(n) Fehlerzeile(n) stehen zusätzlich im **E-Mail-Text**.
-- **Anti-Spam / Throttling:** Nach einer gesendeten Mail gilt ein
-  **Cooldown** (Standard 300 s). In dieser Zeit auftretende Fehler werden
-  **gesammelt** und mit der nächsten Mail nach Ablauf des Cooldowns gebündelt
-  verschickt – so entstehen keine hunderten Einzelmails.
-- **Bis zu 5 Empfänger** mit je **E-Mail-Adresse, Firma, Maschine** und
-  Aktiv-Schalter. Firma/Maschine erscheinen in **Betreff und E-Mail-Text**,
-  damit sofort klar ist, von welcher Maschine/Firma der Fehler stammt.
+- **Dashboard-Meldung:** Bei einem Fehler wird ein Fehlerbericht (inkl. der
+  auslösenden Fehlerzeilen und optional der Logdatei) an das zentrale Dashboard
+  übertragen. Die zentrale Benachrichtigung (z. B. E-Mail) übernimmt das
+  Dashboard – siehe Abschnitt 8a.
+- **Anti-Spam / Throttling:** Nach einem Upload gilt ein **Cooldown**
+  (Standard 300 s). In dieser Zeit auftretende Fehler werden **gesammelt** und
+  mit dem nächsten Upload nach Ablauf des Cooldowns gebündelt übertragen – so
+  entstehen keine hunderten Einzelmeldungen.
+- **Maschinen-Identität:** Maschinen-ID und Firma/Kunde werden pro Gerät
+  gesetzt, damit im Dashboard sofort klar ist, von welcher Maschine/Firma der
+  Fehler stammt.
 - **Autostart mit Windows** (pro Benutzer, kein Admin nötig) per Checkbox.
 - **System-Tray:** Fenster schließen minimiert in den Tray; Rechtsklick-Menü
   mit **Öffnen / Jetzt prüfen / Beenden**.
@@ -58,8 +62,8 @@ Die **Kernlogik ist strikt vom UI getrennt** und damit ohne GUI testbar:
 | `logwatch/crypto.py`      | Verschlüsselung der Konfiguration (Fernet, optional PBKDF2)   |
 | `logwatch/log_reader.py`  | Inkrementelles Lesen, Offset, Rotations-/Trunkierungserkennung |
 | `logwatch/detector.py`    | Fehlererkennung (beide Modi)                                   |
-| `logwatch/mailer.py`      | E-Mail-Aufbau (Betreff/Text/Anhang) + SMTP-Versand            |
-| `logwatch/monitor.py`     | Orchestrierung: lesen → erkennen → senden (mit Cooldown)      |
+| `logwatch/uploader.py`    | Upload an das Dashboard (Fehlerberichte, Werkzeug-/Spindel-Laufzeiten) |
+| `logwatch/monitor.py`     | Orchestrierung: lesen → erkennen → ans Dashboard melden (mit Cooldown) |
 | `logwatch/autostart.py`   | Windows-Autostart (Registry-Run-Key, pro Benutzer)            |
 | `logwatch/app_logging.py` | App-eigenes Logging (eigene Logdatei)                         |
 | `logwatch/worker.py`      | Hintergrund-Thread für die Überwachung (QThread)              |
@@ -127,34 +131,16 @@ python main.py
 
 ---
 
-## 5. SMTP-Daten eintragen (Sende-Postfach)
+## 5. Dashboard-Anbindung einrichten
 
-In der App unter **„SMTP-Einstellungen"**:
+Der Client verschickt **keine E-Mails mehr selbst**. Stattdessen meldet er
+Fehler an das zentrale Dashboard; die Benachrichtigung (z. B. per E-Mail)
+erfolgt dort zentral.
 
-| Feld        | Beschreibung                                                   |
-|-------------|---------------------------------------------------------------|
-| Host        | SMTP-Server des Sende-Postfachs, z.B. `smtp.office365.com`     |
-| Port        | z.B. `587` (STARTTLS) oder `465` (SSL/TLS)                     |
-| Benutzer    | Login des Sende-Postfachs (meist die E-Mail-Adresse)          |
-| Passwort    | Passwort / App-Passwort (wird **nicht im Klartext** angezeigt) |
-| Absender    | Absenderadresse (i.d.R. = Benutzer)                           |
-| Sicherheit  | STARTTLS (587), SSL/TLS (465) oder keine                       |
-
-> **Wichtig:** Hier muss das von **euch bereitgestellte Sende-Postfach**
-> eingetragen werden. In der Auslieferung stehen nur **Platzhalter**
-> (`smtp.example.com` usw.) – es sind **keine echten Zugangsdaten** hinterlegt.
-
-Mit **„Test-E-Mail senden"** kannst du die Einstellungen prüfen, bevor du die
-Überwachung startest.
-
-### Hinweis zu Gmail / Office365 (App-Passwörter)
-- **Gmail:** Normales Kontopasswort funktioniert i.d.R. **nicht**. Du brauchst
-  ein **App-Passwort** (erfordert aktivierte 2-Faktor-Authentifizierung):
-  Google-Konto → Sicherheit → App-Passwörter. Host `smtp.gmail.com`, Port `587`
-  (STARTTLS) oder `465` (SSL).
-- **Office365 / Outlook:** Host `smtp.office365.com`, Port `587` (STARTTLS).
-  Je nach Organisationsrichtlinie ist ebenfalls ein **App-Passwort** bzw. die
-  Freigabe von „SMTP AUTH" durch den Administrator nötig.
+In der App unter **„Zentrales Dashboard"** die Dashboard-URL und das
+**Upload-Token** eintragen sowie unter **„Maschinen-Identität"** die
+Maschinen-ID und Firma/Kunde setzen. Die vollständige Anleitung inkl.
+API-Vertrag steht in **Abschnitt 8a**.
 
 ---
 
@@ -177,14 +163,15 @@ HMAC).
 
 ## 7. Konfiguration auf mehrere PCs ausrollen
 
-1. Auf einem PC alles einrichten (Fehlermodus, Fehlerzeilen, SMTP, Empfänger …).
+1. Auf einem PC alles einrichten (Fehlermodus, Fehlerzeilen, Dashboard-URL und
+   Upload-Token …).
 2. **„Konfiguration exportieren…"** → es entsteht eine portable, verschlüsselte
    Datei (`logwatch_profil.dat`). Optional mit Master-Passwort schützen.
 3. Diese Datei auf die anderen PCs kopieren.
 4. Dort LogWatch starten → **„Konfiguration importieren…"** → Datei wählen
    (ggf. Master-Passwort eingeben).
-5. **Firma/Maschine pro PC anpassen** (damit in der Mail die richtige Maschine
-   steht) und **Speichern**.
+5. **Maschinen-ID/Firma pro PC anpassen** (damit im Dashboard die richtige
+   Maschine steht) und **Speichern**.
 
 So erstellst du die (Fehler-)Konfiguration **einmal** und spielst sie auf allen
 Maschinen ein.
@@ -195,7 +182,7 @@ Maschinen ein.
 
 Die plattformunabhängige Kernlogik ist mit Unit-Tests abgedeckt
 (Fehlererkennung in beiden Modi, inkrementelles Lesen mit Offset, Logrotation,
-Config-Roundtrip & Verschlüsselung, E-Mail-Message-Aufbau mit Anhang,
+Config-Roundtrip & Verschlüsselung, Dashboard-Upload-Verträge,
 Throttling/Cooldown).
 
 ```bash
@@ -205,11 +192,12 @@ python -m pytest -q
 
 ---
 
-## 8a. Zentrales Dashboard (optionaler Upload)
+## 8a. Zentrales Dashboard (Fehlerberichte)
 
-Zusätzlich zum E-Mail-Versand kann der Client jeden erkannten Fehler an ein
-zentrales Web-Dashboard melden (eigenes Projekt `logwatch-dashboard`). Der
-E-Mail-Versand bleibt davon unberührt – beides läuft parallel.
+Der Client meldet jeden erkannten Fehler an das zentrale Web-Dashboard
+(eigenes Projekt `logwatch-dashboard`). Dort laufen alle Maschinen zusammen,
+und die zentrale Fehler-Benachrichtigung (z. B. per E-Mail) wird vom Dashboard
+übernommen – der Client selbst verschickt keine E-Mails.
 
 - **Aktivierung in der GUI:** Gruppe „Zentrales Dashboard“ → Haken setzen,
   Dashboard-URL (z.B. `https://logwatch-dash.abacusai.cloud`) und das
@@ -217,11 +205,11 @@ E-Mail-Versand bleibt davon unberührt – beides läuft parallel.
 - **Maschinen-Identität:** Gruppe „Maschinen-Identität“ → `Maschinen-ID` und
   `Firma/Kunde` setzen. Die Maschinen-ID identifiziert das Gerät im Dashboard.
 - **Automatisch ermittelt:** TeamViewer-ID (für die Fernwartung) und ein
-  Hardware-Fingerprint (für die Kopier-Erkennung im Dashboard). Die TeamViewer-ID
-  erscheint zusätzlich im Betreff und Text der Benachrichtigungs-E-Mail.
+  Hardware-Fingerprint (für die Kopier-Erkennung im Dashboard) werden mit dem
+  Fehlerbericht übertragen.
 - **Robustheit:** Schlägt der Upload fehl (offline, Timeout, Serverfehler), wird
-  das nur protokolliert – die App läuft weiter und die E-Mail wird trotzdem
-  versendet.
+  das nur protokolliert – die App läuft weiter und versucht es beim nächsten
+  Zyklus erneut.
 
 **Upload-API-Vertrag** (Feldnamen müssen zum Dashboard passen):
 

@@ -23,7 +23,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest aiosmtpd
+          pip install pytest
 
       - name: Tests ausführen
         run: python -m pytest -q

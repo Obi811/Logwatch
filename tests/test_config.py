@@ -2,7 +2,7 @@ import os
 import json
 
 from logwatch.config import (
-    Config, Recipient, SMTPSettings, DEFAULT_KEYWORDS,
+    Config, DEFAULT_KEYWORDS,
     load_config, save_config, export_config, import_config,
 )
 
@@ -13,7 +13,6 @@ def test_defaults():
     assert c.error_mode == "all"
     assert c.all_keywords == DEFAULT_KEYWORDS
     assert c.cooldown_seconds == 300
-    assert c.MAX_RECIPIENTS == 5
     assert c.autostart is False
 
 
@@ -23,12 +22,6 @@ def test_roundtrip(tmp_path):
     c.check_interval_seconds = 15
     c.error_mode = "specific"
     c.specific_keywords = ["2024-01-01 FATAL Datenbank weg", "Timeout bei Maschine X"]
-    c.smtp = SMTPSettings(host="smtp.test", port=465, username="u", password="geheim",
-                          use_tls=False, use_ssl=True, from_address="a@test")
-    c.recipients = [
-        Recipient(email="a@x.de", company="Firma A", machine="M1", active=True),
-        Recipient(email="b@x.de", company="Firma B", machine="M2", active=False),
-    ]
     c.cooldown_seconds = 120
     c.autostart = True
 
@@ -41,10 +34,6 @@ def test_roundtrip(tmp_path):
     assert loaded.check_interval_seconds == 15
     assert loaded.error_mode == "specific"
     assert loaded.specific_keywords == c.specific_keywords
-    assert loaded.smtp.use_ssl is True
-    assert loaded.smtp.password == "geheim"
-    assert len(loaded.recipients) == 2
-    assert loaded.recipients[1].active is False
     assert loaded.cooldown_seconds == 120
     assert loaded.autostart is True
 
@@ -55,21 +44,22 @@ def test_load_missing_returns_defaults(tmp_path):
 
 
 def test_saved_file_is_not_plaintext(tmp_path):
-    """Die gespeicherte Datei darf das Passwort NICHT im Klartext enthalten."""
+    """Die gespeicherte Datei darf Geheimnisse NICHT im Klartext enthalten."""
+    secret = "geheimes-token-xyz"
     c = Config()
-    c.smtp.password = "supergeheim123"
+    c.github_pat = secret
     path = str(tmp_path / "config.dat")
     save_config(c, path)
     raw = open(path, "rb").read()
-    assert b"supergeheim123" not in raw
-    assert b"smtp" not in raw  # auch Feldnamen sind verschlüsselt
+    assert secret.encode() not in raw
+    assert b"github_pat" not in raw  # auch Feldnamen sind verschlüsselt
 
 
 def test_master_password_required(tmp_path):
     import pytest
     from logwatch import crypto
     c = Config()
-    c.smtp.password = "x"
+    c.github_pat = "x"
     path = str(tmp_path / "config.dat")
     save_config(c, path, master_password="Meister!")
     # Ohne Passwort scheitert das Laden
@@ -80,7 +70,7 @@ def test_master_password_required(tmp_path):
         load_config(path, master_password="falsch")
     # Mit richtigem Passwort klappt es
     loaded = load_config(path, master_password="Meister!")
-    assert loaded.smtp.password == "x"
+    assert loaded.github_pat == "x"
 
 
 def test_export_import_portable(tmp_path):
@@ -113,7 +103,11 @@ def test_new_fields_roundtrip(tmp_path):
 
 
 def test_backward_compatible_old_config_without_new_fields():
-    """Eine alte Config (ohne machine_id/company/dashboard) muss weiter laden."""
+    """Eine alte Config (ohne machine_id/company/dashboard) muss weiter laden.
+
+    Auch alte Profile mit den inzwischen entfernten Mail-Feldern (smtp,
+    recipients) müssen weiter laden – die Felder werden einfach ignoriert.
+    """
     old = {
         "log_file_path": r"C:\logs\app.log",
         "check_interval_seconds": 20,
@@ -121,7 +115,7 @@ def test_backward_compatible_old_config_without_new_fields():
         "all_keywords": ["ERROR"],
         "specific_keywords": [],
         "smtp": {"host": "h"},
-        "recipients": [],
+        "recipients": [{"email": "a@x.de", "active": True}],
         "cooldown_seconds": 300,
         "autostart": False,
     }
@@ -130,6 +124,8 @@ def test_backward_compatible_old_config_without_new_fields():
     assert c.company == ""
     assert c.dashboard.enabled is False
     assert c.dashboard.base_url == ""
+    assert c.error_mode == "all"
+    assert c.cooldown_seconds == 300
 
 
 def test_export_import_includes_new_fields(tmp_path):
@@ -142,15 +138,3 @@ def test_export_import_includes_new_fields(tmp_path):
     imported = import_config(p)
     assert imported.machine_id == "M-7"
     assert imported.dashboard.upload_token == "s"
-
-
-def test_active_recipients_filters():
-    c = Config()
-    c.recipients = [
-        Recipient(email="a@x.de", active=True),
-        Recipient(email="", active=True),       # keine Adresse
-        Recipient(email="b@x.de", active=False),  # inaktiv
-    ]
-    active = c.active_recipients()
-    assert len(active) == 1
-    assert active[0].email == "a@x.de"
