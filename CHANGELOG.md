@@ -7,7 +7,20 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
-- —
+### Hinzugefügt
+- **TeamViewer-ID wird auch bei Werkzeug-/Spindel-Upload mitgesendet.** Der
+  Uploader (`upload_tool_runtimes`, `upload_spindle_runtimes`) nimmt jetzt ein
+  optionales `teamviewer_id` entgegen und schickt es im JSON-Body mit; der Worker
+  übergibt die bereits beim Start ermittelte feste TeamViewer-Geräte-ID
+  (`get_teamviewer_id()`). Ist keine ID ermittelbar, bleibt das Feld weg und
+  überschreibt am Dashboard nichts. Das Dashboard kann die ID so automatisch an
+  der Maschine hinterlegen (alternativ pflegt ein Admin sie dort manuell, z. B.
+  eine QuickConnect-Session-ID).
+### Geändert
+- **`upload_tool_runtimes` sendet jetzt `machine_id` und `company` im Body mit**
+  (bisher nur `tools`). Damit entspricht der Werkzeug-Upload demselben Vertrag wie
+  der Spindel-Upload und der Dashboard-Endpunkt `POST /api/v1/tool-runtimes`
+  (der `machine_id` voraussetzt).
 
 ## [0.5.0] – 2026-12-10
 ### Entfernt

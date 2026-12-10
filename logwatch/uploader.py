@@ -154,7 +154,8 @@ def _requests_post_json(url: str, headers: dict, json_body: str,
 
 def upload_tool_runtimes(config: Config, tools: Sequence[dict],
                          post_func: Optional[JsonPostFunc] = None,
-                         log_func: Optional[Callable[[str], None]] = None) -> UploadResult:
+                         log_func: Optional[Callable[[str], None]] = None,
+                         teamviewer_id: Optional[str] = None) -> UploadResult:
     """Sendet die Werkzeug-Laufzeiten als JSON an das Dashboard. Immer "best effort".
 
     Body: ``{"tools": [...]}`` an ``{base_url}/api/v1/tool-runtimes`` mit dem
@@ -177,7 +178,14 @@ def upload_tool_runtimes(config: Config, tools: Sequence[dict],
 
     url = ds.base_url.rstrip("/") + API_TOOL_RUNTIMES_PATH
     headers = {UPLOAD_TOKEN_HEADER: ds.upload_token or ""}
-    json_body = json.dumps({"tools": list(tools)}, ensure_ascii=False)
+    payload = {
+        "machine_id": config.machine_id or "",
+        "company": config.company or "",
+        "tools": list(tools),
+    }
+    if teamviewer_id:
+        payload["teamviewer_id"] = teamviewer_id
+    json_body = json.dumps(payload, ensure_ascii=False)
 
     transport = post_func or _requests_post_json
     try:
@@ -195,7 +203,8 @@ def upload_tool_runtimes(config: Config, tools: Sequence[dict],
 
 def upload_spindle_runtimes(config: Config, spindles: Sequence[dict],
                             post_func: Optional[JsonPostFunc] = None,
-                            log_func: Optional[Callable[[str], None]] = None) -> UploadResult:
+                            log_func: Optional[Callable[[str], None]] = None,
+                            teamviewer_id: Optional[str] = None) -> UploadResult:
     """Sendet die Spindel-Laufzeiten als JSON an das Dashboard. Immer "best effort".
 
     Body: ``{"machine_id": ..., "company": ..., "spindles": [...]}`` an
@@ -223,6 +232,8 @@ def upload_spindle_runtimes(config: Config, spindles: Sequence[dict],
         "company": config.company or "",
         "spindles": list(spindles),
     }
+    if teamviewer_id:
+        payload["teamviewer_id"] = teamviewer_id
     json_body = json.dumps(payload, ensure_ascii=False)
 
     transport = post_func or _requests_post_json

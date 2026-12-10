@@ -30,6 +30,7 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 
 ## ✅ Erledigt
 
+- [x] TeamViewer-ID (feste Geräte-ID aus der Registry) auch bei Werkzeug-/Spindel-Upload mitsenden; `upload_tool_runtimes` sendet jetzt zusätzlich `machine_id`/`company` (Vertrag wie Spindel-Upload). Leere ID überschreibt am Dashboard nichts.
 - [x] Eigenen E-Mail-Versand aus dem Client entfernt (SMTP, `mailer.py`, Empfängerverwaltung); zentrale Fehler-Benachrichtigung läuft jetzt ausschließlich über das Dashboard (v0.5.0)
 - [x] Spindel-Laufzeiten aus `Spindle.LOG` einlesen und ans Dashboard übertragen (`POST /api/v1/spindle-runtimes`), mit Checkbox, Pfadauswahl und Upload-Intervall (Standard 60 Min.)
 - [x] Werkzeug-Laufzeiten aus `ToolProperties.INI` einlesen und ans Dashboard übertragen (`POST /api/v1/tool-runtimes`), mit Checkbox, Pfadauswahl und Upload-Intervall (Standard 60 Min.)
