@@ -36,6 +36,11 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
   `HH:MM:SS` werden in Sekunden umgerechnet (Stunden > 24 möglich, z. B.
   `27:10:22` → 97822 s); fehlende/fehlerhafte Werte werden zu `0`/`None`.
 
+### Geändert
+- Abhängigkeiten aktualisiert: `PySide6>=6.12.1,<7` und
+  `cryptography>=51.0.1` (Dependabot-Sammel-Update der Gruppe
+  „python-abhaengigkeiten").
+
 ## [0.3.0] – 2026-11-21
 ### Hinzugefügt
 - **Update-Funktion:** Der Client prüft über die GitHub-API, ob ein neueres
