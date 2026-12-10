@@ -62,7 +62,8 @@ class MonitorWorker(QThread):
                 self._emit("Werkzeug-Upload: keine Werkzeug-Daten gefunden "
                            f"({ds.tool_properties_path}).")
                 return
-            upload_tool_runtimes(cfg, tools, log_func=self._emit)
+            upload_tool_runtimes(cfg, tools, log_func=self._emit,
+                                 teamviewer_id=self.teamviewer_id)
         except Exception as exc:  # noqa: BLE001 - darf den Worker nie beenden
             self._emit(f"Werkzeug-Upload übersprungen (Fehler): {exc}")
 
@@ -81,7 +82,8 @@ class MonitorWorker(QThread):
                 self._emit("Spindel-Upload: keine Spindel-Daten gefunden "
                            f"({ds.spindle_log_path}).")
                 return
-            upload_spindle_runtimes(cfg, spindles, log_func=self._emit)
+            upload_spindle_runtimes(cfg, spindles, log_func=self._emit,
+                                    teamviewer_id=self.teamviewer_id)
         except Exception as exc:  # noqa: BLE001 - darf den Worker nie beenden
             self._emit(f"Spindel-Upload übersprungen (Fehler): {exc}")
 

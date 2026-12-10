@@ -112,11 +112,31 @@ def test_upload_tool_runtimes_contract(tmp_path):
 
     tools = [{"tool_no": 14, "type": 14, "act_runtime_s": 97822,
               "max_runtime_s": 36000, "avg_time_per_unit_s": 0, "diameter": 12.0}]
-    res = upload_tool_runtimes(c, tools, post_func=fake_post)
+    res = upload_tool_runtimes(c, tools, post_func=fake_post, teamviewer_id="123 456 789")
     assert res.ok is True
     assert captured["url"].endswith(API_TOOL_RUNTIMES_PATH)
     assert captured["headers"][UPLOAD_TOKEN_HEADER] == c.dashboard.upload_token
-    assert captured["body"] == {"tools": tools}
+    assert captured["body"]["machine_id"] == c.machine_id
+    assert captured["body"]["company"] == c.company
+    assert captured["body"]["tools"] == tools
+    # TeamViewer-ID wird mitgesendet, wenn gesetzt.
+    assert captured["body"]["teamviewer_id"] == "123 456 789"
+
+
+def test_upload_tool_runtimes_omits_teamviewer_when_absent(tmp_path):
+    from logwatch.uploader import upload_tool_runtimes
+    c = make_config(tmp_path)
+    c.dashboard.tool_runtime_enabled = True
+    captured = {}
+
+    def fake_post(url, headers, json_body):
+        import json as _json
+        captured["body"] = _json.loads(json_body)
+        return UploadResult(ok=True, status_code=201, message="OK")
+
+    upload_tool_runtimes(c, [{"tool_no": 1}], post_func=fake_post)
+    # Ohne teamviewer_id darf das Feld NICHT im Payload stehen (kein Überschreiben mit leer).
+    assert "teamviewer_id" not in captured["body"]
 
 
 def test_upload_tool_runtimes_disabled(tmp_path):
@@ -151,13 +171,15 @@ def test_upload_spindle_runtimes_contract(tmp_path):
     spindles = [{"spindle_no": 1, "total_runtime_s": 3010660,
                  "speeds": [{"label": "6000", "runtime_s": 1954419},
                             {"label": "Unknown", "runtime_s": 909}]}]
-    res = upload_spindle_runtimes(c, spindles, post_func=fake_post)
+    res = upload_spindle_runtimes(c, spindles, post_func=fake_post,
+                                  teamviewer_id="123 456 789")
     assert res.ok is True
     assert captured["url"].endswith(API_SPINDLE_RUNTIMES_PATH)
     assert captured["headers"][UPLOAD_TOKEN_HEADER] == c.dashboard.upload_token
     assert captured["body"]["machine_id"] == c.machine_id
     assert captured["body"]["company"] == c.company
     assert captured["body"]["spindles"] == spindles
+    assert captured["body"]["teamviewer_id"] == "123 456 789"
 
 
 def test_upload_spindle_runtimes_disabled(tmp_path):

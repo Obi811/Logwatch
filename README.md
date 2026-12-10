@@ -252,7 +252,8 @@ aus der CNC-Datei `ToolProperties.INI` an das Dashboard übertragen.
 POST {dashboard-url}/api/v1/tool-runtimes
 Header:  X-Upload-Token: <Token>
 Body:    application/json
-  {"tools": [
+  {"machine_id": "...", "company": "...", "teamviewer_id": "...",
+   "tools": [
      {"tool_no": 14, "type": 14, "act_runtime_s": 97822,
       "max_runtime_s": 36000, "avg_time_per_unit_s": 0, "diameter": 12.0},
      ...
@@ -261,6 +262,9 @@ Body:    application/json
 
 Das Dashboard legt die Werte pro (Maschine, Werkzeugnummer) als UPSERT ab und
 registriert unbekannte Maschinen – wie beim Fehlerbericht-Upload – automatisch.
+`teamviewer_id` ist **optional**: Ist sie gesetzt, wird sie an der Maschine
+gespeichert; ein leerer/fehlender Wert überschreibt eine am Dashboard vorhandene
+TeamViewer-ID nie.
 
 ### Spindel-Laufzeiten übertragen (Spindle.LOG)
 
@@ -288,13 +292,15 @@ Ebenfalls optional kann der Client die Spindel-Laufzeiten aus der CNC-Datei
 POST {dashboard-url}/api/v1/spindle-runtimes
 Header:  X-Upload-Token: <Token>
 Body:    application/json
-  {"machine_id": "...", "company": "...",
+  {"machine_id": "...", "company": "...", "teamviewer_id": "...",
    "spindles": [
      {"spindle_no": 1, "total_runtime_s": 3010660,
       "speeds": [{"label": "6000", "runtime_s": 1953819},
                  {"label": "Unknown", "runtime_s": 909}]}
    ]}
 ```
+
+`teamviewer_id` ist auch hier **optional** (siehe Werkzeug-Laufzeiten).
 
 ---
 
