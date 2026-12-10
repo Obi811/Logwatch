@@ -95,3 +95,41 @@ def test_upload_http_error_reported(tmp_path):
     res = upload_report(c, build_report(c, []), post_func=fail)
     assert res.ok is False
     assert res.status_code == 401
+
+
+def test_upload_tool_runtimes_contract(tmp_path):
+    from logwatch.uploader import upload_tool_runtimes, API_TOOL_RUNTIMES_PATH
+    c = make_config(tmp_path)
+    c.dashboard.tool_runtime_enabled = True
+    captured = {}
+
+    def fake_post(url, headers, json_body):
+        import json as _json
+        captured["url"] = url
+        captured["headers"] = headers
+        captured["body"] = _json.loads(json_body)
+        return UploadResult(ok=True, status_code=200, message="OK")
+
+    tools = [{"tool_no": 14, "type": 14, "act_runtime_s": 97822,
+              "max_runtime_s": 36000, "avg_time_per_unit_s": 0, "diameter": 12.0}]
+    res = upload_tool_runtimes(c, tools, post_func=fake_post)
+    assert res.ok is True
+    assert captured["url"].endswith(API_TOOL_RUNTIMES_PATH)
+    assert captured["headers"][UPLOAD_TOKEN_HEADER] == c.dashboard.upload_token
+    assert captured["body"] == {"tools": tools}
+
+
+def test_upload_tool_runtimes_disabled(tmp_path):
+    from logwatch.uploader import upload_tool_runtimes
+    c = make_config(tmp_path)
+    c.dashboard.tool_runtime_enabled = False
+    res = upload_tool_runtimes(c, [{"tool_no": 1}], post_func=lambda *a: UploadResult(ok=True))
+    assert res.ok is False
+
+
+def test_upload_tool_runtimes_empty_list(tmp_path):
+    from logwatch.uploader import upload_tool_runtimes
+    c = make_config(tmp_path)
+    c.dashboard.tool_runtime_enabled = True
+    res = upload_tool_runtimes(c, [], post_func=lambda *a: UploadResult(ok=True))
+    assert res.ok is False

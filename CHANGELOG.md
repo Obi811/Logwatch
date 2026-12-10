@@ -7,7 +7,23 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
-- —
+### Hinzugefügt
+- **Werkzeug-Laufzeiten ans Dashboard übertragen:** Der Client kann die
+  CNC-Werkzeugdatei `ToolProperties.INI` einlesen und die Laufzeiten der
+  Werkzeuge an das Dashboard senden (`POST /api/v1/tool-runtimes`, gleicher
+  `X-Upload-Token`-Header wie beim Fehlerbericht-Upload). Übertragen werden pro
+  Werkzeug: Werkzeugnummer, Typ, Ist-Laufzeit, Max-Laufzeit, durchschnittliche
+  Zeit pro Teil (jeweils in Sekunden) sowie der Durchmesser.
+- Neue Einstellungen in der Dashboard-Gruppe: Checkbox **„Werkzeug-Laufzeiten
+  ans Dashboard übertragen"**, Pfadfeld + **„Durchsuchen…"** für die
+  `ToolProperties.INI` (Standard: `C:\CNCWorkbench\Control\Toolchange\TchUni\ToolProperties.INI`)
+  und **„Upload-Intervall (Minuten)"** (Standard **60 Minuten**, Minimum 5).
+- Der Upload erfolgt einmal kurz nach dem Start der Überwachung und danach im
+  eingestellten Intervall. Er ist „best effort": Fehler (fehlende Datei,
+  Netzwerkprobleme) werden nur protokolliert und beenden die Überwachung nie.
+- Robustes Einlesen der INI (latin-1, `configparser`): Zeiten im Format
+  `HH:MM:SS` werden in Sekunden umgerechnet (Stunden > 24 möglich, z. B.
+  `27:10:22` → 97822 s); fehlende/fehlerhafte Werte werden zu `0`/`None`.
 
 ## [0.3.0] – 2026-11-21
 ### Hinzugefügt

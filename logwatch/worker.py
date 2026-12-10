@@ -11,7 +11,8 @@ from .config import Config
 from .mailer import build_message, send_message
 from .machine_ids import compute_hardware_id, get_teamviewer_id
 from .monitor import Monitor
-from .uploader import build_report, upload_report
+from .tool_properties import parse_tool_properties
+from .uploader import build_report, upload_report, upload_tool_runtimes
 
 
 class MonitorWorker(QThread):
@@ -49,6 +50,25 @@ class MonitorWorker(QThread):
     def _emit(self, msg: str) -> None:
         self.log_message.emit(msg)
 
+    def _upload_tool_runtimes(self) -> None:
+        """Liest die ToolProperties.INI und überträgt die Laufzeiten ans Dashboard.
+
+        Best effort: Fehler werden nur protokolliert, der Worker läuft weiter.
+        """
+        cfg = self.config
+        ds = cfg.dashboard
+        if not (ds.enabled and getattr(ds, "tool_runtime_enabled", False)):
+            return
+        try:
+            tools = parse_tool_properties(ds.tool_properties_path)
+            if not tools:
+                self._emit("Werkzeug-Upload: keine Werkzeug-Daten gefunden "
+                           f"({ds.tool_properties_path}).")
+                return
+            upload_tool_runtimes(cfg, tools, log_func=self._emit)
+        except Exception as exc:  # noqa: BLE001 - darf den Worker nie beenden
+            self._emit(f"Werkzeug-Upload übersprungen (Fehler): {exc}")
+
     def request_check_now(self) -> None:
         self._check_now = True
 
@@ -66,6 +86,15 @@ class MonitorWorker(QThread):
         interval = max(1, int(self.config.check_interval_seconds))
         elapsed = 0.0
         step = 0.5
+
+        # Werkzeug-Laufzeiten: kurz nach dem Start einmal übertragen, danach
+        # periodisch im eingestellten Intervall (Minuten -> Sekunden).
+        ds = self.config.dashboard
+        tool_interval = max(60.0, float(getattr(ds, "tool_runtime_interval_minutes", 60)) * 60.0)
+        tool_startup_pending = bool(ds.enabled and getattr(ds, "tool_runtime_enabled", False))
+        tool_elapsed = 0.0
+        startup_delay = 5.0  # kleine Verzögerung nach dem Start
+
         while self._running:
             if self._check_now or elapsed >= interval:
                 self._check_now = False
@@ -74,7 +103,18 @@ class MonitorWorker(QThread):
                     self.monitor.check_once()
                 except Exception as exc:  # noqa: BLE001
                     self._emit(f"Unerwarteter Fehler im Prüfzyklus: {exc}")
+
+            # Werkzeug-Laufzeiten-Upload (unabhängig vom Prüfzyklus).
+            if tool_startup_pending and tool_elapsed >= startup_delay:
+                tool_startup_pending = False
+                tool_elapsed = 0.0
+                self._upload_tool_runtimes()
+            elif not tool_startup_pending and tool_elapsed >= tool_interval:
+                tool_elapsed = 0.0
+                self._upload_tool_runtimes()
+
             self.msleep(int(step * 1000))
             elapsed += step
+            tool_elapsed += step
         self.status_changed.emit(False)
         self._emit("Überwachung gestoppt.")
