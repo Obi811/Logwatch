@@ -7,6 +7,9 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
+- —
+
+## [0.5.0] – 2026-12-10
 ### Entfernt
 - **Eigener E-Mail-Versand des Clients vollständig entfernt** („Client
   aufräumen"). Der Client verschickt selbst keine E-Mails mehr; die zentrale
@@ -149,7 +152,8 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 - PyInstaller-Spec, `build_windows.bat` und GitHub-Actions-Workflows für Tests
   und Windows-Release.
 
-[Unveröffentlicht]: https://github.com/Obi811/Logwatch/compare/v0.4.0...HEAD
+[Unveröffentlicht]: https://github.com/Obi811/Logwatch/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Obi811/Logwatch/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Obi811/Logwatch/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Obi811/Logwatch/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Obi811/Logwatch/compare/v0.1.0...v0.2.0
