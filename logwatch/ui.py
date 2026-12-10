@@ -193,6 +193,27 @@ class MainWindow(QMainWindow):
         dl.addWidget(self.ed_dash_url, 1, 1)
         dl.addWidget(QLabel("Upload-Token:"), 2, 0)
         dl.addWidget(self.ed_dash_token, 2, 1)
+
+        # Werkzeug-Laufzeiten (ToolProperties.INI)
+        self.chk_tool_runtime = QCheckBox("Werkzeug-Laufzeiten ans Dashboard übertragen")
+        dl.addWidget(self.chk_tool_runtime, 3, 0, 1, 2)
+        dl.addWidget(QLabel("ToolProperties.INI:"), 4, 0)
+        tool_row = QWidget()
+        tool_hl = QHBoxLayout(tool_row)
+        tool_hl.setContentsMargins(0, 0, 0, 0)
+        self.ed_tool_path = QLineEdit()
+        self.ed_tool_path.setPlaceholderText(
+            r"C:\CNCWorkbench\Control\Toolchange\TchUni\ToolProperties.INI")
+        self.btn_tool_browse = QPushButton("Durchsuchen…")
+        self.btn_tool_browse.clicked.connect(self._browse_tool_properties)
+        tool_hl.addWidget(self.ed_tool_path)
+        tool_hl.addWidget(self.btn_tool_browse)
+        dl.addWidget(tool_row, 4, 1)
+        dl.addWidget(QLabel("Upload-Intervall (Minuten):"), 5, 0)
+        self.sp_tool_interval = QSpinBox()
+        self.sp_tool_interval.setRange(5, 10080)
+        self.sp_tool_interval.setSuffix(" min")
+        dl.addWidget(self.sp_tool_interval, 5, 1)
         root.addWidget(g_dash)
 
         # --- Fehlermodus ---
@@ -360,6 +381,9 @@ class MainWindow(QMainWindow):
         self.chk_upload.setChecked(c.dashboard.enabled)
         self.ed_dash_url.setText(c.dashboard.base_url)
         self.ed_dash_token.setText(c.dashboard.upload_token)
+        self.chk_tool_runtime.setChecked(c.dashboard.tool_runtime_enabled)
+        self.ed_tool_path.setText(c.dashboard.tool_properties_path)
+        self.sp_tool_interval.setValue(max(5, int(c.dashboard.tool_runtime_interval_minutes)))
         self.chk_update_on_start.setChecked(c.update_check_on_start)
         self.ed_github_token.setText(c.github_pat)
 
@@ -401,6 +425,9 @@ class MainWindow(QMainWindow):
             enabled=self.chk_upload.isChecked(),
             base_url=self.ed_dash_url.text().strip(),
             upload_token=self.ed_dash_token.text().strip(),
+            tool_runtime_enabled=self.chk_tool_runtime.isChecked(),
+            tool_properties_path=self.ed_tool_path.text().strip(),
+            tool_runtime_interval_minutes=self.sp_tool_interval.value(),
         )
         c.update_check_on_start = self.chk_update_on_start.isChecked()
         c.github_pat = self.ed_github_token.text().strip()
@@ -411,6 +438,14 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "Logdatei wählen", "", "Logdateien (*.log *.txt);;Alle Dateien (*.*)")
         if path:
             self.ed_logpath.setText(path)
+
+    def _browse_tool_properties(self):
+        start_dir = self.ed_tool_path.text().strip() or cfgmod.DEFAULT_TOOL_PROPERTIES_PATH
+        path, _ = QFileDialog.getOpenFileName(
+            self, "ToolProperties.INI wählen", start_dir,
+            "INI-Dateien (*.INI *.ini);;Alle Dateien (*.*)")
+        if path:
+            self.ed_tool_path.setText(path)
 
     def _save(self):
         self.config = self._ui_to_config()
