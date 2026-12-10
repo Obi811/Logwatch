@@ -8,6 +8,17 @@ und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/d
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- **Spindel-Laufzeiten ans Dashboard übertragen:** Der Client kann die
+  CNC-Datei `Spindle.LOG` einlesen und die Spindel-Laufzeiten an das Dashboard
+  senden (`POST /api/v1/spindle-runtimes`, gleicher `X-Upload-Token`-Header wie
+  beim Werkzeug-/Fehlerbericht-Upload). Je Spindel-Abschnitt
+  `[WorkTime_Spindle_N]` werden die Gesamtlaufzeit (`Total`) sowie die Laufzeit
+  je Drehzahl (`ToolNNNNN`, `Tool_Unknown` → Label „Unknown") übertragen.
+- Neue Einstellungen in der Dashboard-Gruppe: Checkbox **„Spindel-Laufzeit
+  übertragen"**, Pfadfeld + **„Durchsuchen…"** für die `Spindle.LOG` (Standard
+  `C:\CNCWorkbench\Bin\Spindle.LOG`) und **„Upload-Intervall (Minuten)"**
+  (Standard **60 Minuten**, Minimum 5). Der Upload erfolgt einmal kurz nach dem
+  Start und danach periodisch, „best effort" (Fehler beenden die Überwachung nie).
 - **Werkzeug-Laufzeiten ans Dashboard übertragen:** Der Client kann die
   CNC-Werkzeugdatei `ToolProperties.INI` einlesen und die Laufzeiten der
   Werkzeuge an das Dashboard senden (`POST /api/v1/tool-runtimes`, gleicher

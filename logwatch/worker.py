@@ -11,8 +11,11 @@ from .config import Config
 from .mailer import build_message, send_message
 from .machine_ids import compute_hardware_id, get_teamviewer_id
 from .monitor import Monitor
+from .spindle_log import parse_spindle_log
 from .tool_properties import parse_tool_properties
-from .uploader import build_report, upload_report, upload_tool_runtimes
+from .uploader import (
+    build_report, upload_report, upload_tool_runtimes, upload_spindle_runtimes,
+)
 
 
 class MonitorWorker(QThread):
@@ -69,6 +72,25 @@ class MonitorWorker(QThread):
         except Exception as exc:  # noqa: BLE001 - darf den Worker nie beenden
             self._emit(f"Werkzeug-Upload übersprungen (Fehler): {exc}")
 
+    def _upload_spindle_runtimes(self) -> None:
+        """Liest die Spindle.LOG und überträgt die Laufzeiten ans Dashboard.
+
+        Best effort: Fehler werden nur protokolliert, der Worker läuft weiter.
+        """
+        cfg = self.config
+        ds = cfg.dashboard
+        if not (ds.enabled and getattr(ds, "spindle_runtime_enabled", False)):
+            return
+        try:
+            spindles = parse_spindle_log(ds.spindle_log_path)
+            if not spindles:
+                self._emit("Spindel-Upload: keine Spindel-Daten gefunden "
+                           f"({ds.spindle_log_path}).")
+                return
+            upload_spindle_runtimes(cfg, spindles, log_func=self._emit)
+        except Exception as exc:  # noqa: BLE001 - darf den Worker nie beenden
+            self._emit(f"Spindel-Upload übersprungen (Fehler): {exc}")
+
     def request_check_now(self) -> None:
         self._check_now = True
 
@@ -95,6 +117,11 @@ class MonitorWorker(QThread):
         tool_elapsed = 0.0
         startup_delay = 5.0  # kleine Verzögerung nach dem Start
 
+        # Spindel-Laufzeiten: analog, eigenes Intervall.
+        spindle_interval = max(60.0, float(getattr(ds, "spindle_runtime_interval_minutes", 60)) * 60.0)
+        spindle_startup_pending = bool(ds.enabled and getattr(ds, "spindle_runtime_enabled", False))
+        spindle_elapsed = 0.0
+
         while self._running:
             if self._check_now or elapsed >= interval:
                 self._check_now = False
@@ -113,8 +140,18 @@ class MonitorWorker(QThread):
                 tool_elapsed = 0.0
                 self._upload_tool_runtimes()
 
+            # Spindel-Laufzeiten-Upload (unabhängig vom Prüfzyklus).
+            if spindle_startup_pending and spindle_elapsed >= startup_delay:
+                spindle_startup_pending = False
+                spindle_elapsed = 0.0
+                self._upload_spindle_runtimes()
+            elif not spindle_startup_pending and spindle_elapsed >= spindle_interval:
+                spindle_elapsed = 0.0
+                self._upload_spindle_runtimes()
+
             self.msleep(int(step * 1000))
             elapsed += step
             tool_elapsed += step
+            spindle_elapsed += step
         self.status_changed.emit(False)
         self._emit("Überwachung gestoppt.")

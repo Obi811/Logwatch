@@ -214,6 +214,26 @@ class MainWindow(QMainWindow):
         self.sp_tool_interval.setRange(5, 10080)
         self.sp_tool_interval.setSuffix(" min")
         dl.addWidget(self.sp_tool_interval, 5, 1)
+
+        # Spindel-Laufzeiten (Spindle.LOG)
+        self.chk_spindle_runtime = QCheckBox("Spindel-Laufzeit übertragen")
+        dl.addWidget(self.chk_spindle_runtime, 6, 0, 1, 2)
+        dl.addWidget(QLabel("Spindle.LOG:"), 7, 0)
+        spindle_row = QWidget()
+        spindle_hl = QHBoxLayout(spindle_row)
+        spindle_hl.setContentsMargins(0, 0, 0, 0)
+        self.ed_spindle_path = QLineEdit()
+        self.ed_spindle_path.setPlaceholderText(r"C:\CNCWorkbench\Bin\Spindle.LOG")
+        self.btn_spindle_browse = QPushButton("Durchsuchen…")
+        self.btn_spindle_browse.clicked.connect(self._browse_spindle_log)
+        spindle_hl.addWidget(self.ed_spindle_path)
+        spindle_hl.addWidget(self.btn_spindle_browse)
+        dl.addWidget(spindle_row, 7, 1)
+        dl.addWidget(QLabel("Upload-Intervall (Minuten):"), 8, 0)
+        self.sp_spindle_interval = QSpinBox()
+        self.sp_spindle_interval.setRange(5, 10080)
+        self.sp_spindle_interval.setSuffix(" min")
+        dl.addWidget(self.sp_spindle_interval, 8, 1)
         root.addWidget(g_dash)
 
         # --- Fehlermodus ---
@@ -384,6 +404,9 @@ class MainWindow(QMainWindow):
         self.chk_tool_runtime.setChecked(c.dashboard.tool_runtime_enabled)
         self.ed_tool_path.setText(c.dashboard.tool_properties_path)
         self.sp_tool_interval.setValue(max(5, int(c.dashboard.tool_runtime_interval_minutes)))
+        self.chk_spindle_runtime.setChecked(c.dashboard.spindle_runtime_enabled)
+        self.ed_spindle_path.setText(c.dashboard.spindle_log_path)
+        self.sp_spindle_interval.setValue(max(5, int(c.dashboard.spindle_runtime_interval_minutes)))
         self.chk_update_on_start.setChecked(c.update_check_on_start)
         self.ed_github_token.setText(c.github_pat)
 
@@ -428,6 +451,9 @@ class MainWindow(QMainWindow):
             tool_runtime_enabled=self.chk_tool_runtime.isChecked(),
             tool_properties_path=self.ed_tool_path.text().strip(),
             tool_runtime_interval_minutes=self.sp_tool_interval.value(),
+            spindle_runtime_enabled=self.chk_spindle_runtime.isChecked(),
+            spindle_log_path=self.ed_spindle_path.text().strip(),
+            spindle_runtime_interval_minutes=self.sp_spindle_interval.value(),
         )
         c.update_check_on_start = self.chk_update_on_start.isChecked()
         c.github_pat = self.ed_github_token.text().strip()
@@ -446,6 +472,14 @@ class MainWindow(QMainWindow):
             "INI-Dateien (*.INI *.ini);;Alle Dateien (*.*)")
         if path:
             self.ed_tool_path.setText(path)
+
+    def _browse_spindle_log(self):
+        start_dir = self.ed_spindle_path.text().strip() or cfgmod.DEFAULT_SPINDLE_LOG_PATH
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Spindle.LOG wählen", start_dir,
+            "LOG-Dateien (*.LOG *.log);;Alle Dateien (*.*)")
+        if path:
+            self.ed_spindle_path.setText(path)
 
     def _save(self):
         self.config = self._ui_to_config()
