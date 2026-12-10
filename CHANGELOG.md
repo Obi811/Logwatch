@@ -7,6 +7,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
+
+## [0.6.0] – 2026-12-10
 ### Hinzugefügt
 - **TeamViewer-ID wird auch bei Werkzeug-/Spindel-Upload mitgesendet.** Der
   Uploader (`upload_tool_runtimes`, `upload_spindle_runtimes`) nimmt jetzt ein
