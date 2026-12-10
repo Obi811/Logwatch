@@ -7,6 +7,28 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 und das Projekt folgt der [Semantischen Versionierung](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
+### Entfernt
+- **Eigener E-Mail-Versand des Clients vollständig entfernt** („Client
+  aufräumen"). Der Client verschickt selbst keine E-Mails mehr; die zentrale
+  Fehler-Benachrichtigung läuft künftig ausschließlich über das Dashboard.
+  Konkret entfernt:
+  - Modul `logwatch/mailer.py` (SMTP-Versand und Nachrichtenaufbau).
+  - SMTP-Einstellungen (Host, Port, Benutzer, Passwort, Absender, Sicherheit)
+    und die Empfängerverwaltung (bis zu 5 Empfänger mit Firma/Maschine/Aktiv)
+    aus Konfiguration (`SMTPSettings`, `Recipient`, `active_recipients()`) und
+    GUI (SMTP-Gruppe, Empfänger-Tabelle, Button „Test-E-Mail senden").
+  - Die zugehörigen Tests (`test_mailer.py`, `test_smtp_integration.py`) sowie
+    die Dev-Abhängigkeit `aiosmtpd` aus CI und `requirements.txt`.
+- Fehlererkennung (beide Fehlermodi „Alle Fehler" / „Nur bestimmte Fehler")
+  und **alle Dashboard-Uploads** (Fehlerberichte, Werkzeug- und
+  Spindel-Laufzeiten) bleiben unverändert erhalten.
+
+### Geändert
+- Der **Cooldown/Anti-Spam** gilt jetzt für den Fehlerbericht-**Upload** ans
+  Dashboard (zuvor für den E-Mail-Versand): Nach einem Upload werden weitere
+  Fehler gesammelt und gebündelt nach Ablauf des Cooldowns übertragen.
+- Beschriftungen in der Oberfläche entsprechend angepasst (z. B. Gruppe
+  „Maschinen-Identität (für das Dashboard)").
 
 ## [0.4.0] – 2026-12-10
 ### Hinzugefügt

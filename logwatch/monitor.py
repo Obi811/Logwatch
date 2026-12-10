@@ -1,7 +1,8 @@
-"""Überwachungs-Orchestrierung: Log lesen -> Fehler erkennen -> Mail (throttled).
+"""Überwachungs-Orchestrierung: Log lesen -> Fehler erkennen -> Upload (throttled).
 
 Die Klasse ``Monitor`` kapselt die Kernlogik ohne GUI/Threads, damit sie
 testbar ist. Ein Aufruf von ``check_once`` führt genau einen Prüfzyklus aus.
+Erkannte Fehler werden per ``send_func`` an das zentrale Dashboard übertragen.
 Das Throttling/Anti-Spam basiert auf einer übergebbaren Zeitquelle (``time_func``),
 sodass es deterministisch getestet werden kann.
 """
@@ -21,13 +22,13 @@ class CheckOutcome:
     new_lines: int = 0
     matches: List[Match] = field(default_factory=list)
     rotated: bool = False
-    mail_sent: bool = False
-    mail_skipped_cooldown: bool = False
+    report_uploaded: bool = False
+    upload_skipped_cooldown: bool = False
     pending_count: int = 0
     error: Optional[str] = None
 
 
-# Signatur des Sende-Callbacks: (config, matches) -> None (wirft bei Fehler)
+# Signatur des Upload-Callbacks: (config, matches) -> None (wirft bei Fehler)
 SendFunc = Callable[[Config, List[Match]], None]
 LogFunc = Callable[[str], None]
 
@@ -42,7 +43,7 @@ class Monitor:
         self.log_func = log_func or (lambda msg: None)
         self.time_func = time_func
         self.reader = reader or LogReader(config.log_file_path)
-        # Zeitpunkt der letzten erfolgreich gesendeten Mail (für Cooldown)
+        # Zeitpunkt des letzten erfolgreichen Uploads (für Cooldown)
         self.last_sent_at: float = 0.0
         # Gesammelte Treffer, die während des Cooldowns aufgelaufen sind
         self.pending: List[Match] = []
@@ -89,30 +90,24 @@ class Monitor:
             return outcome
 
         if self._cooldown_active(now):
-            outcome.mail_skipped_cooldown = True
+            outcome.upload_skipped_cooldown = True
             outcome.pending_count = len(self.pending)
             self.log_func(
                 f"Cooldown aktiv – {len(self.pending)} Fehler gesammelt, "
-                f"warte bis zum nächsten Versandfenster."
+                f"warte bis zum nächsten Upload-Fenster."
             )
             return outcome
 
-        # Versand (ggf. mit gesammelten Treffern)
+        # Upload ans Dashboard (ggf. mit gesammelten Treffern)
         to_send = list(self.pending)
-        recipients = self.config.active_recipients()
-        if not recipients:
-            outcome.error = "Keine aktiven Empfänger konfiguriert."
-            self.log_func(outcome.error)
-            return outcome
-
         try:
             self.send_func(self.config, to_send)
             self.last_sent_at = now
             self.pending.clear()
-            outcome.mail_sent = True
-            self.log_func(f"E-Mail mit {len(to_send)} Fehlerzeile(n) versendet.")
+            outcome.report_uploaded = True
+            self.log_func(f"Fehlerbericht mit {len(to_send)} Fehlerzeile(n) übertragen.")
         except Exception as exc:  # noqa: BLE001 - alle Fehler loggen
-            outcome.error = f"Versandfehler: {exc}"
+            outcome.error = f"Upload-Fehler: {exc}"
             self.log_func(outcome.error)
 
         outcome.pending_count = len(self.pending)

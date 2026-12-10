@@ -8,16 +8,14 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 ## 🔧 Offen
 
 - [ ] Code-Signierung der `.exe` (Zertifikat besorgen, damit kein SmartScreen-Hinweis erscheint)
-- [ ] SMTP-Standardkonten / Vorlage-Profil (`.dat`) zentral bereitstellen und ausrollen
-- [ ] Auf echtem Windows-PC testen (Autostart, Tray, Versand)
+- [ ] Auf echtem Windows-PC testen (Autostart, Tray, Dashboard-Upload)
 - [ ] 
 - [ ] 
 - [ ] 
 
 ## 💡 Ideen / Verbesserungen
 
-- [ ] Optional: Benachrichtigung auch per anderem Kanal (z. B. Teams/Slack)
-- [ ] Optional: mehr als 5 Empfänger ermöglichen
+- [ ] Optional: zentrale Benachrichtigung im Dashboard auch per anderem Kanal (z. B. Teams/Slack)
 - [ ] 
 - [ ] 
 - [ ] 
@@ -32,6 +30,7 @@ Zum Abhaken einfach `[ ]` in `[x]` ändern. Neue Punkte unten anhängen.
 
 ## ✅ Erledigt
 
+- [x] Eigenen E-Mail-Versand aus dem Client entfernt (SMTP, `mailer.py`, Empfängerverwaltung); zentrale Fehler-Benachrichtigung läuft jetzt ausschließlich über das Dashboard (v0.5.0)
 - [x] Spindel-Laufzeiten aus `Spindle.LOG` einlesen und ans Dashboard übertragen (`POST /api/v1/spindle-runtimes`), mit Checkbox, Pfadauswahl und Upload-Intervall (Standard 60 Min.)
 - [x] Werkzeug-Laufzeiten aus `ToolProperties.INI` einlesen und ans Dashboard übertragen (`POST /api/v1/tool-runtimes`), mit Checkbox, Pfadauswahl und Upload-Intervall (Standard 60 Min.)
 - [x] Windows-Client mit einfacher UI erstellt
